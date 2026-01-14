@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mini Wordle</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  height: 100vh;
+  margin: 0;
+  background: #121213;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: white;
+}
+
+.game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+h1 {
+  margin-bottom: 10px;
+  letter-spacing: 2px;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(5, 60px);
+  grid-template-rows: repeat(6, 60px);
+  gap: 8px;
+}
+
+.cell {
+  width: 60px;
+  height: 60px;
+  border-radius: 6px;
+  background: #1e1e1e;
+  border: 2px solid #3a3a3c;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 28px;
+  font-weight: bold;
+  text-transform: uppercase;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+  transition: background-color 0.3s, transform 0.4s;
+}
+
+.flip {
+  animation: flip 0.4s ease forwards;
+}
+
+@keyframes flip {
+  0% { transform: rotateX(0); }
+  50% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0); }
+}
+
+.correct {
+  background: #538d4e;
+  border-color: #538d4e;
+}
+
+.present {
+  background: #b59f3b;
+  border-color: #b59f3b;
+}
+
+.absent {
+  background: #3a3a3c;
+  border-color: #3a3a3c;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  padding: 10px;
+  width: 160px;
+  font-size: 16px;
+  border-radius: 6px;
+  border: none;
+  outline: none;
+}
+
+input:focus {
+  box-shadow: 0 0 0 2px #538d4e;
+}
+
+button {
+  padding: 10px 16px;
+  background: #538d4e;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background 0.2s;
+}
+
+button:hover {
+  background: #6aaa64;
+}
+
+.error {
+  color: #ff6b6b;
+  font-size: 14px;
+  height: 16px;
+}
+
+.stats {
+  display: flex;
+  gap: 20px;
+  font-size: 14px;
+}
+
+#newGame {
+  display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game-container">
+  <h1>WORDLE</h1>
+
+  <div class="board" id="board"></div>
+
+  <div class="controls">
+    <input id="guessInput" maxlength="5" placeholder="Enter word">
+    <button id="submitBtn">Guess</button>
+  </div>
+
+  <div class="error" id="error"></div>
+
+  <button id="newGame">New Game</button>
+
+  <div class="stats">
+    <div>Played: <span id="played">0</span></div>
+    <div>Win %: <span id="winrate">0</span></div>
+    <div>Streak: <span id="streak">0</span></div>
+  </div>
+</div>
+
+<script>
+const words = ["table","chair","piano","mouse","house","plant","brain","cloud","beach","fruit"];
+
+let targetWord;
+let currentRow = 0;
+let gameOver = false;
+
+let gamesPlayed = 0;
+let wins = 0;
+let streak = 0;
+
+const board = document.getElementById("board");
+const input = document.getElementById("guessInput");
+const error = document.getElementById("error");
+const newGameBtn = document.getElementById("newGame");
+
+function createBoard() {
+  board.innerHTML = "";
+  for (let i = 0; i < 30; i++) {
+    const cell = document.createElement("div");
+    cell.classList.add("cell");
+    board.appendChild(cell);
+  }
+}
+
+function startGame() {
+  targetWord = words[Math.floor(Math.random() * words.length)];
+  currentRow = 0;
+  gameOver = false;
+  error.textContent = "";
+  input.value = "";
+  newGameBtn.style.display = "none";
+  createBoard();
+}
+
+function checkGuess(guess) {
+  const cells = [...board.children].slice(currentRow * 5, currentRow * 5 + 5);
+  const targetArr = targetWord.split("");
+  const guessArr = guess.split("");
+  const result = Array(5).fill("absent");
+
+
+  guessArr.forEach((letter, i) => {
+    if (letter === targetArr[i]) {
+      result[i] = "correct";
+      targetArr[i] = null;
+    }
+  });
+
+  guessArr.forEach((letter, i) => {
+    if (result[i] === "absent") {
+      const idx = targetArr.indexOf(letter);
+      if (idx !== -1) {
+        result[i] = "present";
+        targetArr[idx] = null;
+      }
+    }
+  });
+
+  cells.forEach((cell, i) => {
+    cell.textContent = guessArr[i];
+    cell.classList.add("flip");
+    setTimeout(() => cell.classList.add(result[i]), 200);
+  });
+}
+
+function submitGuess() {
+  if (gameOver) return;
+
+  const guess = input.value.toLowerCase();
+
+  if (guess.length !== 5) {
+    error.textContent = "Word must be exactly 5 letters.";
+    return;
+  }
+
+  error.textContent = "";
+  checkGuess(guess);
+
+  if (guess === targetWord) {
+    endGame(true);
+    return;
+  }
+
+  currentRow++;
+  input.value = "";
+
+  if (currentRow === 6) {
+    endGame(false);
+  }
+}
+
+function endGame(win) {
+  gameOver = true;
+  gamesPlayed++;
+
+  if (win) {
+    wins++;
+    streak++;
+    alert("You won!");
+  } else {
+    streak = 0;
+    alert(`You lost! The word was: ${targetWord.toUpperCase()}`);
+  }
+
+  updateStats();
+  newGameBtn.style.display = "block";
+}
+
+function updateStats() {
+  document.getElementById("played").textContent = gamesPlayed;
+  document.getElementById("streak").textContent = streak;
+  document.getElementById("winrate").textContent =
+    Math.round((wins / gamesPlayed) * 100);
+}
+
+document.getElementById("submitBtn").addEventListener("click", submitGuess);
+
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter") submitGuess();
+});
+
+newGameBtn.addEventListener("click", startGame);
+
+startGame();
+</script>
+
+</body>
+</html>
