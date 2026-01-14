@@ -1,0 +1,89 @@
+.album-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(255,255,255,0.08);
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.album-card:hover {
+  transform: scale(1.02);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+  border-color: rgba(106, 255, 167, 0.35);
+}
+
+.album-media {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: #111;
+  overflow: hidden;
+}
+
+.album-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: saturate(1.05);
+}
+
+.album-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 10px 12px;
+  background: linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0));
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.album-card .card-body {
+  flex: 1;
+}
+
+.album-card .card-footer {
+  background: rgba(255,255,255,0.03);
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+
+.track-link {
+  text-decoration: none;
+}
+.track-link:hover {
+  text-decoration: underline;
+}
+
+.back-to-top {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: none;
+  z-index: 1050;
+}
+
+#searchInput, #sortSelect {
+  min-height: 44px;
+}
+.album-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.album-media {
+  width: 100%;
+  aspect-ratio: 1 / 1;  
+  overflow: hidden;
+  background-color: #000;
+}
+
+.album-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;    
+  display: block;
+}
+
+.album-card .card-body {
+  flex-grow: 1;
+}
