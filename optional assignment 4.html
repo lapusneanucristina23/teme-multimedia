@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Interactive Multi-Series Canvas Chart</title>
+  <style>
+    :root{
+      --bg:#121213;
+      --panel:#1b1b1d;
+      --text:#eaeaea;
+      --muted:#a0a0a0;
+      --grid:rgba(255,255,255,.12);
+      --border:rgba(255,255,255,.12);
+      --btn:#2a2a2d;
+      --btnHover:#34343a;
+      --accent:#60d394;
+
+      --s1:#6ae4ff;
+      --s2:#ff7ab6;
+      --s3:#ffd166;
+
+      --tooltipBg:rgba(0,0,0,.85);
+      --tooltipText:#fff;
+    }
+
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      background:var(--bg);
+      color:var(--text);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    }
+
+    .app{
+      width:min(1100px, 94vw);
+      display:grid;
+      grid-template-columns: 1fr 320px;
+      gap:14px;
+    }
+
+    @media (max-width: 900px){
+      .app{ grid-template-columns: 1fr; }
+    }
+
+    .card{
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      overflow:hidden;
+    }
+
+    header{
+      padding:14px 16px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-end;
+      gap:12px;
+    }
+    header h1{
+      font-size:16px;
+      margin:0;
+      letter-spacing:.6px;
+    }
+    header .sub{
+      font-size:12px;
+      color:var(--muted);
+      margin-top:4px;
+    }
+
+    .canvasWrap{
+      position:relative;
+      padding:14px;
+    }
+
+    canvas{
+      width:100%;
+      height:420px;
+      display:block;
+      border-radius:12px;
+      background: rgba(0,0,0,.10);
+      border:1px solid var(--border);
+      touch-action: none;
+    }
+
+    .tooltip{
+      position:absolute;
+      pointer-events:none;
+      opacity:0;
+      transform: translate(-50%, calc(-100% - 10px));
+      padding:8px 10px;
+      border-radius:10px;
+      background:var(--tooltipBg);
+      color:var(--tooltipText);
+      font-size:12px;
+      white-space:nowrap;
+      border:1px solid rgba(255,255,255,.12);
+      box-shadow: 0 8px 18px rgba(0,0,0,.45);
+    }
+
+    .tooltip .dot{
+      display:inline-block;
+      width:10px;
+      height:10px;
+      border-radius:999px;
+      margin-right:8px;
+      vertical-align:middle;
+    }
+
+    .controls{
+      padding:14px 16px;
+      border-top:1px solid var(--border);
+      display:grid;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+      gap:10px;
+    }
+    @media (max-width: 900px){
+      .controls{ grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+
+    .controls .row{
+      grid-column: 1 / -1;
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:center;
+    }
+
+    .btn, select, input[type="number"], input[type="range"]{
+      background:var(--btn);
+      border:1px solid var(--border);
+      color:var(--text);
+      border-radius:10px;
+      padding:10px 10px;
+      font-size:13px;
+      outline:none;
+    }
+
+    .btn{
+      cursor:pointer;
+      user-select:none;
+    }
+    .btn:hover{ background:var(--btnHover); }
+    .btn.primary{
+      background: color-mix(in srgb, var(--accent) 25%, var(--btn));
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+
+    label{
+      font-size:12px;
+      color:var(--muted);
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+
+    .mini{
+      font-size:11px;
+      color:var(--muted);
+    }
+
+    .side{
+      padding:14px 16px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .statBox{
+      background: rgba(0,0,0,.10);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:12px;
+    }
+
+    .statBox h2{
+      font-size:13px;
+      margin:0 0 10px 0;
+      letter-spacing:.4px;
+    }
+
+    .statsGrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .k{
+      font-size:11px;
+      color:var(--muted);
+    }
+    .v{
+      font-size:14px;
+      font-weight:650;
+      margin-top:2px;
+    }
+
+    .trendUp{ color: var(--accent); }
+    .trendDown{ color: #ff6b6b; }
+    .trendFlat{ color: var(--muted); }
+
+    .legend{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .legendItem{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-size:13px;
+      color:var(--text);
+      background: rgba(0,0,0,.10);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:10px 12px;
+    }
+    .swatch{
+      width:14px;height:14px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.2);
+      background: var(--s1);
+      flex:0 0 auto;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="card">
+    <header>
+      <div>
+        <h1>Canvas Chart Lab</h1>
+        <div class="sub">Multi-series · tooltips · chart types · smoothing · themes · export PNG</div>
+      </div>
+      <div class="mini" id="fpsLabel"></div>
+    </header>
+
+    <div class="canvasWrap">
+      <canvas id="chart" width="1000" height="520"></canvas>
+      <div id="tooltip" class="tooltip"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="toggleRun">Pause</button>
+
+      <label>
+        Speed (ms)
+        <input id="speed" type="range" min="80" max="1500" value="400">
+      </label>
+
+      <label>
+        Min value
+        <input id="minVal" type="number" value="10">
+      </label>
+
+      <label>
+        Max value
+        <input id="maxVal" type="number" value="90">
+      </label>
+
+      <div class="row">
+        <label style="flex:1 1 180px;">
+          Chart type
+          <select id="chartType">
+            <option value="line" selected>Line</option>
+            <option value="area">Area</option>
+            <option value="bar">Bar</option>
+            <option value="scatter">Scatter</option>
+          </select>
+        </label>
+
+        <label style="flex:1 1 170px;">
+          Theme
+          <select id="theme">
+            <option value="dark" selected>Dark</option>
+            <option value="light">Light</option>
+            <option value="contrast">High Contrast</option>
+          </select>
+        </label>
+
+        <label style="flex:1 1 150px; flex-direction:row; align-items:center; gap:10px; margin-top:18px;">
+          <input id="gridToggle" type="checkbox" checked>
+          <span class="mini">Grid lines</span>
+        </label>
+
+        <label style="flex:1 1 150px; flex-direction:row; align-items:center; gap:10px; margin-top:18px;">
+          <input id="smoothToggle" type="checkbox">
+          <span class="mini">Smoothing</span>
+        </label>
+
+        <button class="btn" id="reset">Reset</button>
+        <button class="btn" id="exportPng">Export PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card side">
+    <div class="statBox">
+      <h2>Live Statistics (Series 1)</h2>
+      <div class="statsGrid">
+        <div>
+          <div class="k">Current</div>
+          <div class="v" id="sCur">-</div>
+        </div>
+        <div>
+          <div class="k">Trend</div>
+          <div class="v" id="sTrend">-</div>
+        </div>
+        <div>
+          <div class="k">Min</div>
+          <div class="v" id="sMin">-</div>
+        </div>
+        <div>
+          <div class="k">Max</div>
+          <div class="v" id="sMax">-</div>
+        </div>
+        <div style="grid-column:1/-1;">
+          <div class="k">Average</div>
+          <div class="v" id="sAvg">-</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="statBox">
+      <h2>Legend</h2>
+      <div class="legend">
+        <div class="legendItem"><span class="swatch" style="background:var(--s1)"></span> Series 1</div>
+        <div class="legendItem"><span class="swatch" style="background:var(--s2)"></span> Series 2</div>
+        <div class="legendItem"><span class="swatch" style="background:var(--s3)"></span> Series 3</div>
+      </div>
+      <div class="mini" style="margin-top:10px;">
+        Tip: Hover the chart to see tooltips and point markers.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("chart");
+  const ctx = canvas.getContext("2d");
+  const tooltip = document.getElementById("tooltip");
+
+  const toggleRunBtn = document.getElementById("toggleRun");
+  const speedRange = document.getElementById("speed");
+  const minValInput = document.getElementById("minVal");
+  const maxValInput = document.getElementById("maxVal");
+  const gridToggle = document.getElementById("gridToggle");
+  const smoothToggle = document.getElementById("smoothToggle");
+  const chartTypeSelect = document.getElementById("chartType");
+  const resetBtn = document.getElementById("reset");
+  const exportBtn = document.getElementById("exportPng");
+  const themeSelect = document.getElementById("theme");
+  const fpsLabel = document.getElementById("fpsLabel");
+
+  const sCur = document.getElementById("sCur");
+  const sMin = document.getElementById("sMin");
+  const sMax = document.getElementById("sMax");
+  const sAvg = document.getElementById("sAvg");
+  const sTrend = document.getElementById("sTrend");
+
+  const themes = {
+    dark: {
+      "--bg":"#121213","--panel":"#1b1b1d","--text":"#eaeaea","--muted":"#a0a0a0",
+      "--grid":"rgba(255,255,255,.12)","--border":"rgba(255,255,255,.12)",
+      "--btn":"#2a2a2d","--btnHover":"#34343a","--accent":"#60d394",
+      "--s1":"#6ae4ff","--s2":"#ff7ab6","--s3":"#ffd166",
+      "--tooltipBg":"rgba(0,0,0,.85)","--tooltipText":"#fff"
+    },
+    light: {
+      "--bg":"#f5f7fb","--panel":"#ffffff","--text":"#13151a","--muted":"#6b7280",
+      "--grid":"rgba(0,0,0,.10)","--border":"rgba(0,0,0,.10)",
+      "--btn":"#f1f3f7","--btnHover":"#e8ebf2","--accent":"#1f8f5a",
+      "--s1":"#0077ff","--s2":"#ff3b7a","--s3":"#ff9500",
+      "--tooltipBg":"rgba(20,20,20,.9)","--tooltipText":"#fff"
+    },
+    contrast: {
+      "--bg":"#000000","--panel":"#0b0b0b","--text":"#ffffff","--muted":"#cfcfcf",
+      "--grid":"rgba(255,255,255,.25)","--border":"rgba(255,255,255,.25)",
+      "--btn":"#111111","--btnHover":"#1a1a1a","--accent":"#00ff88",
+      "--s1":"#00e5ff","--s2":"#ff00ff","--s3":"#ffee00",
+      "--tooltipBg":"rgba(0,0,0,.95)","--tooltipText":"#fff"
+    }
+  };
+
+  function applyTheme(key){
+    const t = themes[key] || themes.dark;
+    for (const [k,v] of Object.entries(t)) document.documentElement.style.setProperty(k, v);
+    draw();
+  }
+
+  const N = 50; 
+  let series = [
+    { name:"Series 1", colorVar:"--s1", data:[] },
+    { name:"Series 2", colorVar:"--s2", data:[] },
+    { name:"Series 3", colorVar:"--s3", data:[] },
+  ];
+
+  let phase = 0;
+  function genValue(pattern, min, max, i=0){
+    const r = () => min + Math.random() * (max - min);
+    if (pattern === 0) return r(); 
+    if (pattern === 1) return min + (max-min) * (0.5 + 0.5*Math.sin(phase/8)); 
+    if (pattern === 2) return min + (max-min) * (0.2 + 0.8*Math.abs(Math.sin((phase+i)/10))); // pulsing
+    return r();
+  }
+
+  function initData(){
+    const min = Number(minValInput.value);
+    const max = Number(maxValInput.value);
+    series.forEach((s, idx) => {
+      s.data = Array.from({length:N}, (_,i) => genValue(idx, min, max, i));
+    });
+    phase = 0;
+    updateStats();
+    draw();
+  }
+
+  function clampRange(){
+    let min = Number(minValInput.value);
+    let max = Number(maxValInput.value);
+    if (!Number.isFinite(min)) min = 0;
+    if (!Number.isFinite(max)) max = 100;
+    if (min >= max) max = min + 1;
+    minValInput.value = String(min);
+    maxValInput.value = String(max);
+    return {min, max};
+  }
+
+  function tick(){
+    const {min, max} = clampRange();
+    phase++;
+
+    series.forEach((s, idx) => {
+      const next = genValue(idx, min, max, idx);
+      s.data.push(next);
+      if (s.data.length > N) s.data.shift();
+    });
+
+    updateStats();
+    draw();
+  }
+
+  function movingAverage(arr, window=5){
+    const w = Math.max(1, window|0);
+    const out = [];
+    for (let i=0; i<arr.length; i++){
+      let sum = 0, count = 0;
+      for (let k = i - Math.floor(w/2); k <= i + Math.floor(w/2); k++){
+        if (k >= 0 && k < arr.length){
+          sum += arr[k];
+          count++;
+        }
+      }
+      out.push(sum / count);
+    }
+    return out;
+  }
+
+  function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function drawGrid(plot){
+    const show = gridToggle.checked;
+    if (!show) return;
+
+    const gridColor = cssVar("--grid");
+    ctx.save();
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+
+    const vLines = 10;
+    const hLines = 6;
+
+    for (let i=0; i<=vLines; i++){
+      const x = plot.x + (plot.w * i / vLines);
+      ctx.beginPath();
+      ctx.moveTo(x, plot.y);
+      ctx.lineTo(x, plot.y + plot.h);
+      ctx.stroke();
+    }
+
+    for (let j=0; j<=hLines; j++){
+      const y = plot.y + (plot.h * j / hLines);
+      ctx.beginPath();
+      ctx.moveTo(plot.x, y);
+      ctx.lineTo(plot.x + plot.w, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function getYScale(allValues, plot){
+    let minV = Math.min(...allValues);
+    let maxV = Math.max(...allValues);
+    if (minV === maxV){ maxV = minV + 1; }
+    const pad = (maxV - minV) * 0.08;
+    minV -= pad; maxV += pad;
+
+    return {
+      minV, maxV,
+      yFor(v){
+        const t = (v - minV) / (maxV - minV);
+        return plot.y + plot.h - t * plot.h;
+      }
+    };
+  }
+
+  function pointsForData(arr, plot, yScale){
+    const step = plot.w / (arr.length - 1);
+    return arr.map((v, i) => ({
+      x: plot.x + i * step,
+      y: yScale.yFor(v),
+      v, i
+    }));
+  }
+
+  function drawLine(points, color, thickness=3, smooth=false){
+    if (points.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thickness;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+
+    if (!smooth){
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i=1; i<points.length; i++){
+        ctx.lineTo(points[i].x, points[i].y);
+      }
+    } else {
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i=1; i<points.length-1; i++){
+        const cx = (points[i].x + points[i+1].x)/2;
+        const cy = (points[i].y + points[i+1].y)/2;
+        ctx.quadraticCurveTo(points[i].x, points[i].y, cx, cy);
+      }
+      ctx.lineTo(points[points.length-1].x, points[points.length-1].y);
+    }
+
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawArea(points, color){
+    if (points.length < 2) return;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.18;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i=1; i<points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.lineTo(points[points.length-1].x, points[0].y + 9999);
+    ctx.lineTo(points[0].x, points[0].y + 9999);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawScatter(points, color){
+    ctx.save();
+    ctx.fillStyle = color;
+    for (const p of points){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3.2, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBars(seriesPoints, plot, colors){
+    const m = seriesPoints.length; 
+    const n = seriesPoints[0]?.length || 0;
+    if (!n) return;
+
+    const groupW = plot.w / n;
+    const pad = Math.min(8, groupW * 0.12);
+    const barW = (groupW - pad*2) / m;
+
+    const yBase = plot.y + plot.h;
+
+    ctx.save();
+    for (let i=0; i<n; i++){
+      for (let s=0; s<m; s++){
+        const p = seriesPoints[s][i];
+        const x = plot.x + i*groupW + pad + s*barW;
+        const h = yBase - p.y;
+        ctx.fillStyle = colors[s];
+        ctx.globalAlpha = 0.75;
+        ctx.fillRect(x, p.y, barW, h);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawAxesLabels(plot, yScale){
+    ctx.save();
+    ctx.fillStyle = cssVar("--muted");
+    ctx.font = "12px system-ui, -apple-system, Segoe UI, Roboto, Arial";
+    ctx.textAlign = "left";
+    ctx.fillText(`min: ${yScale.minV.toFixed(1)}   max: ${yScale.maxV.toFixed(1)}`, plot.x, plot.y - 8);
+    ctx.restore();
+  }
+
+  function clear(){
+    ctx.clearRect(0,0,canvas.width, canvas.height);
+  }
+
+  function draw(){
+    clear();
+
+    const plot = { x: 56, y: 36, w: canvas.width - 76, h: canvas.height - 80 };
+
+    const rawAll = series.flatMap(s => s.data);
+    const yScale = getYScale(rawAll, plot);
+
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,.08)";
+    ctx.strokeStyle = cssVar("--border");
+    ctx.lineWidth = 1;
+    roundRect(ctx, plot.x, plot.y, plot.w, plot.h, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    drawGrid(plot);
+    drawAxesLabels(plot, yScale);
+
+    const type = chartTypeSelect.value;
+    const smooth = smoothToggle.checked;
+
+
+    const dataFor = (arr) => smooth ? movingAverage(arr, 5) : arr;
+
+    const plotted = series.map(s => {
+      const arr = dataFor(s.data);
+      return pointsForData(arr, plot, yScale);
+    });
+
+    const colors = series.map(s => cssVar(s.colorVar));
+
+    if (type === "bar"){
+      drawBars(plotted, plot, colors);
+    } else {
+      if (type === "area"){
+        plotted.forEach((pts, idx) => drawArea(pts, colors[idx]));
+      }
+
+      if (type === "scatter"){
+        plotted.forEach((pts, idx) => drawScatter(pts, colors[idx]));
+      } else {
+        plotted.forEach((pts, idx) => drawLine(pts, colors[idx], 3, smooth));
+      }
+
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      plotted.forEach((pts, idx) => {
+        ctx.fillStyle = colors[idx];
+        for (let i=0; i<pts.length; i+=4){
+          ctx.beginPath();
+          ctx.arc(pts[i].x, pts[i].y, 2.2, 0, Math.PI*2);
+          ctx.fill();
+        }
+      });
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle = cssVar("--muted");
+    ctx.font = "12px system-ui";
+    ctx.textAlign = "center";
+    const xLabels = 5;
+    for (let i=0; i<=xLabels; i++){
+      const idx = Math.round((N-1) * i / xLabels);
+      const x = plot.x + (plot.w * i / xLabels);
+      ctx.fillText(String(idx), x, plot.y + plot.h + 22);
+    }
+    ctx.restore();
+
+    fpsLabel.textContent = `Update: ${Number(speedRange.value)}ms`;
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr, y);
+    ctx.arcTo(x+w, y, x+w, y+h, rr);
+    ctx.arcTo(x+w, y+h, x, y+h, rr);
+    ctx.arcTo(x, y+h, x, y, rr);
+    ctx.arcTo(x, y, x+w, y, rr);
+    ctx.closePath();
+  }
+
+  let hoverActive = false;
+
+  function canvasToLocal(evt){
+    const rect = canvas.getBoundingClientRect();
+    const x = (evt.clientX - rect.left) * (canvas.width / rect.width);
+    const y = (evt.clientY - rect.top) * (canvas.height / rect.height);
+    return {x,y, rect};
+  }
+
+  function nearestIndexFromX(x){
+    const plot = { x: 56, y: 36, w: canvas.width - 76, h: canvas.height - 80 };
+    const t = (x - plot.x) / plot.w;
+    const idx = Math.round(t * (N-1));
+    return Math.max(0, Math.min(N-1, idx));
+  }
+
+  function showTooltip(evt){
+    const {x,y,rect} = canvasToLocal(evt);
+    const plot = { x: 56, y: 36, w: canvas.width - 76, h: canvas.height - 80 };
+    if (x < plot.x || x > plot.x+plot.w || y < plot.y || y > plot.y+plot.h){
+      tooltip.style.opacity = 0;
+      hoverActive = false;
+      draw();
+      return;
+    }
+
+    const idx = nearestIndexFromX(x);
+
+    const values = series.map(s => s.data[idx]);
+    const allVals = series.flatMap(s => s.data);
+    const yScale = getYScale(allVals, plot);
+    const yTargets = values.map(v => yScale.yFor(v));
+    let bestS = 0;
+    let bestD = Infinity;
+    yTargets.forEach((yy, sIdx) => {
+      const d = Math.abs(yy - y);
+      if (d < bestD){ bestD = d; bestS = sIdx; }
+    });
+
+    const picked = series[bestS];
+    const color = cssVar(picked.colorVar);
+    const val = picked.data[idx];
+
+    draw();
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6,6]);
+    ctx.beginPath();
+    ctx.moveTo(plot.x + (plot.w * idx/(N-1)), plot.y);
+    ctx.lineTo(plot.x + (plot.w * idx/(N-1)), plot.y + plot.h);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = color;
+    const px = plot.x + (plot.w * idx/(N-1));
+    const py = yScale.yFor(val);
+    ctx.beginPath();
+    ctx.arc(px, py, 6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.6)";
+    ctx.stroke();
+    ctx.restore();
+
+    tooltip.innerHTML = `
+      <span class="dot" style="background:${color}"></span>
+      <b>${picked.name}</b> · index ${idx} · value <b>${val.toFixed(2)}</b>
+    `;
+
+    const domX = rect.left + (px / canvas.width) * rect.width;
+    const domY = rect.top + (py / canvas.height) * rect.height;
+
+    tooltip.style.left = (domX) + "px";
+    tooltip.style.top = (domY) + "px";
+    tooltip.style.opacity = 1;
+    hoverActive = true;
+  }
+
+  canvas.addEventListener("mousemove", showTooltip);
+  canvas.addEventListener("mouseleave", () => {
+    tooltip.style.opacity = 0;
+    hoverActive = false;
+    draw();
+  });
+
+  canvas.addEventListener("touchstart", (e) => { if (e.touches[0]) showTooltip(e.touches[0]); }, {passive:true});
+  canvas.addEventListener("touchmove", (e) => { if (e.touches[0]) showTooltip(e.touches[0]); }, {passive:true});
+  canvas.addEventListener("touchend", () => { tooltip.style.opacity = 0; hoverActive = false; draw(); });
+
+  function updateStats(){
+    const arr = series[0].data;
+    const cur = arr[arr.length-1];
+    const min = Math.min(...arr);
+    const max = Math.max(...arr);
+    const avg = arr.reduce((a,b)=>a+b,0)/arr.length;
+
+    sCur.textContent = cur.toFixed(2);
+    sMin.textContent = min.toFixed(2);
+    sMax.textContent = max.toFixed(2);
+    sAvg.textContent = avg.toFixed(2);
+
+    const k = Math.min(6, arr.length-1);
+    const prev = arr[arr.length-1-k];
+    const delta = cur - prev;
+
+    sTrend.classList.remove("trendUp","trendDown","trendFlat");
+    if (Math.abs(delta) < 0.2){
+      sTrend.textContent = "Flat";
+      sTrend.classList.add("trendFlat");
+    } else if (delta > 0){
+      sTrend.textContent = "Rising";
+      sTrend.classList.add("trendUp");
+    } else {
+      sTrend.textContent = "Falling";
+      sTrend.classList.add("trendDown");
+    }
+  }
+
+  let running = true;
+  let timer = null;
+
+  function restartTimer(){
+    if (timer) clearInterval(timer);
+    const ms = Number(speedRange.value);
+    timer = setInterval(() => {
+      if (running) tick();
+    }, ms);
+  }
+
+  toggleRunBtn.addEventListener("click", () => {
+    running = !running;
+    toggleRunBtn.textContent = running ? "Pause" : "Start";
+    toggleRunBtn.classList.toggle("primary", running);
+  });
+
+  speedRange.addEventListener("input", () => restartTimer());
+
+  minValInput.addEventListener("change", () => { clampRange(); });
+  maxValInput.addEventListener("change", () => { clampRange(); });
+
+  gridToggle.addEventListener("change", () => draw());
+  smoothToggle.addEventListener("change", () => draw());
+  chartTypeSelect.addEventListener("change", () => draw());
+
+  resetBtn.addEventListener("click", () => initData());
+
+  exportBtn.addEventListener("click", () => {
+    const prevOpacity = tooltip.style.opacity;
+    tooltip.style.opacity = 0;
+
+    const url = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "chart.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    tooltip.style.opacity = prevOpacity;
+  });
+
+  themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
+
+  applyTheme("dark");
+  initData();
+  restartTimer();
+})();
+</script>
+
+</body>
+</html>
